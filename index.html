@@ -65,7 +65,7 @@ canvas:active{cursor:grabbing}
 </aside>
 <div id="hint">коснись — взорвать и собрать снова</div>
 <button id="musicBtn" aria-label="Музыка">🎵</button>
-<audio id="bgm" loop preload="none" playsinline></audio>
+<audio id="bgm" loop preload="auto" playsinline type="audio/mpeg"></audio>
 
 <script type="module">
 import * as THREE from 'three';
@@ -104,7 +104,6 @@ const stars=(()=>{const n=900,pos=new Float32Array(n*3);
   const p=new THREE.Points(g,new THREE.PointsMaterial({size:.18,map:dotTex,color:0xffc2d1,transparent:true,opacity:.7,depthWrite:false,blending:THREE.AdditiveBlending}));
   scene.add(p);return p;})();
 
-/* ---------- ГЕНЕРАЦИЯ ТОЧЕК ТЕКСТА "I love you" ---------- */
 function generateTextPoints(text, size=512, fontSize=140) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -134,7 +133,6 @@ function generateTextPoints(text, size=512, fontSize=140) {
   return points;
 }
 
-/* ---------- ФОРМА ЛИЛИИ ---------- */
 function lilyPoints(nPetal, nStem, nLeaf, nInner){
   const petalPts=[], stemPts=[], leafPts=[], innerPts=[];
   const PC=6, L=1.05, S=1.75, FY=2.3;
@@ -178,7 +176,6 @@ function lilyPoints(nPetal, nStem, nLeaf, nInner){
   return {petal:petalPts, stem:stemPts, leaf:leafPts, inner:innerPts, R:box.getSize(new THREE.Vector3()).length()/2, flower:fc};
 }
 
-/* ---------- АТЛАС СИМВОЛОВ ---------- */
 function buildAtlas(){
   const maxT=renderer.capabilities.maxTextureSize, W=Math.min(maxT,2048);
   const c=document.createElement('canvas'), g=c.getContext('2d');
@@ -204,7 +201,6 @@ function buildAtlas(){
   return {tex, items};
 }
 
-/* ---------- СИМВОЛЫ ---------- */
 const plant=new THREE.Group(); scene.add(plant);
 const textGroup=new THREE.Group(); scene.add(textGroup);
 
@@ -452,7 +448,7 @@ function loop(){
   setNum(nC, colSet.size);
 }
 
-/* ---------- МУЗЫКА + ГЕЙТ ---------- */
+/* ---------- МУЗЫКА: ПРЯМАЯ ЗАГРУЗКА (работает на iOS Safari) ---------- */
 const gate = document.getElementById('gate');
 const gateBtn = document.getElementById('gateBtn');
 const statusEl = document.getElementById('status');
@@ -475,39 +471,35 @@ function markReady(ok){
 
 (async function loadTrack(){
   try {
-    statusEl.textContent = 'Готовлю мелодию…';
-    const res = await fetch('./song.mp3', {cache:'force-cache'});
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const total = +res.headers.get('content-length') || 0;
-    let buf;
-    if (res.body && total) {
-      const reader = res.body.getReader();
-      const chunks = []; let got = 0;
-      for (;;) {
-        const {done, value} = await reader.read();
-        if (done) break;
-        chunks.push(value); got += value.length;
-        barFill.style.width = Math.min(100, got / total * 100) + '%';
-        statusEl.textContent = 'Готовлю мелодию… ' + Math.round(got / total * 100) + '%';
-      }
-      const merged = new Uint8Array(got);
-      let o = 0; for (const c of chunks) { merged.set(c, o); o += c.length; }
-      buf = merged.buffer;
-    } else {
-      buf = await res.arrayBuffer();
-      barFill.style.width = '100%';
-    }
-    audio.src = URL.createObjectURL(new Blob([buf], {type:'audio/mpeg'}));
-    await new Promise(r => {
-      const to = setTimeout(r, 4000);
-      audio.addEventListener('canplaythrough', () => { clearTimeout(to); r(); }, {once:true});
-      audio.addEventListener('error', () => { clearTimeout(to); r(); }, {once:true});
+    statusEl.textContent = 'Проверяю файл…';
+    const res = await fetch('./song.mp3?t=' + Date.now(), { method: 'HEAD' });
+    if (!res.ok) throw new Error('Файл song.mp3 не найден в репозитории');
+
+    // Прямая ссылка — iOS Safari любит это
+    audio.src = './song.mp3?t=' + Date.now();
+    audio.type = 'audio/mpeg';
+
+    await new Promise((resolve, reject) => {
+      const to = setTimeout(() => reject(new Error('Таймаут загрузки (сеть медленная?)')), 8000);
+      audio.addEventListener('canplaythrough', () => { clearTimeout(to); resolve(); }, {once:true});
+      audio.addEventListener('error', () => {
+        clearTimeout(to);
+        if (audio.error) {
+          if (audio.error.code === 4) reject(new Error('Формат не поддерживается (это не настоящий MP3)'));
+          else if (audio.error.code === 3) reject(new Error('Ошибка декодирования аудио'));
+          else reject(new Error('Ошибка загрузки (код ' + audio.error.code + ')'));
+        } else {
+          reject(new Error('Неизвестная ошибка аудио'));
+        }
+      }, {once:true});
       audio.load();
     });
+
     barFill.style.width = '100%';
-    markReady(audio.duration > 0 && !Number.isNaN(audio.duration));
+    markReady(true);
   } catch (e) {
-    console.warn('[music]', e);
+    console.error('[music]', e);
+    statusEl.textContent = '⚠️ ' + e.message;
     markReady(false);
   }
 })();
