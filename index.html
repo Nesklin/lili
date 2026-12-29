@@ -121,7 +121,7 @@ function generateTextPoints(text, size=512, fontSize=140) {
   
   // УВЕЛИЧИЛ ДЕЛИТЕЛЬ ДЛЯ МОБИЛЬНЫХ: чем больше число, тем МЕНЬШЕ надпись
   // Было 0.09 -> стало 0.18 (надпись станет в ~2 раза компактнее)
-  const scale = isMobile ? 0.18 : 0.12;
+  const scale = isMobile ? 0.22 : 0.14;
   const step = 5; 
   
   for (let y = 0; y < size; y += step) {
