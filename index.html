@@ -352,9 +352,9 @@ const tgtP=new THREE.Vector3(), tgtL=new THREE.Vector3();
 let camInit=false;
 function setupCamera(){
   const isMobile = Math.min(innerWidth, innerHeight) < 600;
-  const dist = isMobile ? 10.5 : 12.5;  // было 9 / 11
+  const dist = isMobile ? 12 : 14;  // было 9 / 11
   tgtP.set(0, 0.5, dist);
-  tgtL.set(0, 0.4, 0);  // фокус между надписью (0.3) и цветком (0)
+  tgtL.set(0, 0.5, 0);  // фокус между надписью (0.3) и цветком (0)
   if(!camInit){camera.position.copy(tgtP);camInit=true;}
   camera.position.lerp(tgtP, .08);
   camera.lookAt(tgtL);
