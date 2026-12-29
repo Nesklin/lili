@@ -119,14 +119,16 @@ function generateTextPoints(text, size=512, fontSize=140) {
   const points = [];
   const isMobile = Math.min(innerWidth, innerHeight) < 600;
   
-  // На мобильных масштаб больше = надпись меньше (и по ширине, и по высоте)
-  const scale = isMobile ? 0.09 : 0.12;
-  const step = 5;
+  // УВЕЛИЧИЛ ДЕЛИТЕЛЬ ДЛЯ МОБИЛЬНЫХ: чем больше число, тем МЕНЬШЕ надпись
+  // Было 0.09 -> стало 0.18 (надпись станет в ~2 раза компактнее)
+  const scale = isMobile ? 0.18 : 0.12;
+  const step = 5; 
   
   for (let y = 0; y < size; y += step) {
     for (let x = 0; x < size; x += step) {
       const idx = (y * size + x) * 4;
       if (data[idx + 3] > 128) {
+        // Делим на scale: большие значения scale = маленькие координаты = маленькая надпись
         const nx = (x - size/2) / (size * scale);
         const ny = -(y - size/2) / (size * scale);
         points.push(new THREE.Vector3(nx, ny + 1.8, 0));
