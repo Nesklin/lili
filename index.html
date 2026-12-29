@@ -104,6 +104,7 @@ const stars=(()=>{const n=900,pos=new Float32Array(n*3);
   const p=new THREE.Points(g,new THREE.PointsMaterial({size:.18,map:dotTex,color:0xffc2d1,transparent:true,opacity:.7,depthWrite:false,blending:THREE.AdditiveBlending}));
   scene.add(p);return p;})();
 
+/* ---------- ГЕНЕРАЦИЯ ТОЧЕК ТЕКСТА "I love you" ---------- */
 function generateTextPoints(text, size=512, fontSize=140) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -116,20 +117,24 @@ function generateTextPoints(text, size=512, fontSize=140) {
   
   const data = g.getImageData(0, 0, size, size).data;
   const points = [];
-  const step = 5;
+  const isMobile = Math.min(innerWidth, innerHeight) < 600;
+  const scale = isMobile ? 0.07 : 0.12;
+  const step = isMobile ? 7 : 5;
+  
   for (let y = 0; y < size; y += step) {
     for (let x = 0; x < size; x += step) {
       const idx = (y * size + x) * 4;
       if (data[idx + 3] > 128) {
-        const nx = (x - size/2) / (size * 0.12);
-        const ny = -(y - size/2) / (size * 0.12);
-        points.push(new THREE.Vector3(nx, ny, 0));
+        const nx = (x - size/2) / (size * scale);
+        const ny = -(y - size/2) / (size * scale);
+        points.push(new THREE.Vector3(nx, ny + 1.8, 0));
       }
     }
   }
   return points;
 }
 
+/* ---------- ФОРМА ЛИЛИИ ---------- */
 function lilyPoints(nPetal, nStem, nLeaf, nInner){
   const petalPts=[], stemPts=[], leafPts=[], innerPts=[];
   const PC=6, L=1.05, S=1.75, FY=2.3;
@@ -173,6 +178,7 @@ function lilyPoints(nPetal, nStem, nLeaf, nInner){
   return {petal:petalPts, stem:stemPts, leaf:leafPts, inner:innerPts, R:box.getSize(new THREE.Vector3()).length()/2, flower:fc};
 }
 
+/* ---------- АТЛАС СИМВОЛОВ ---------- */
 function buildAtlas(){
   const maxT=renderer.capabilities.maxTextureSize, W=Math.min(maxT,2048);
   const c=document.createElement('canvas'), g=c.getContext('2d');
@@ -198,6 +204,7 @@ function buildAtlas(){
   return {tex, items};
 }
 
+/* ---------- СИМВОЛЫ ---------- */
 const plant=new THREE.Group(); scene.add(plant);
 const textGroup=new THREE.Group(); scene.add(textGroup);
 
@@ -210,7 +217,7 @@ const inOut=k=>k<.5?4*k*k*k:1-(-2*k+2)**3/2;
 const outC=k=>1-(1-k)**3;
 const clock=new THREE.Clock();
 let syms=[], textSyms=[], R=2.5, FLOWER=new THREE.Vector3(), assembledAt=-1, mesh, textMesh, A, TA;
-let burstPhase = 0; // 0=нормально, 1=взрыв, 2=текст висит, 3=сборка
+let burstPhase = 0;
 
 function cloudPos(v,rMin,rMax){v.randomDirection().multiplyScalar(rMin+Math.random()*(rMax-rMin));
   v.x*=THREE.MathUtils.clamp(camera.aspect,.6,1.6); v.z*=.7; return v;}
@@ -281,7 +288,8 @@ function build(){
   const {mesh: m, attrs} = createInstancedMesh(syms, items, tex, plant);
   mesh = m; A = attrs;
 
-  const textPoints = generateTextPoints('I love you', 512, 140);
+  const isMobile = phone;
+  const textPoints = generateTextPoints('I love you', 512, isMobile ? 100 : 140);
   const makeText = (home) => {
     const li = Math.floor(Math.random() * items.length), it = items[li];
     const h = 0.15 + Math.random() * 0.05;
@@ -310,15 +318,11 @@ function burst(){
   burstPhase = 1;
   const now=clock.getElapsedTime();
   
-  // Взрыв лилии
   syms.forEach(s=>{cloudPos(s.scat,3.5,10);Object.assign(s,{from:s.e,to:0,t0:now+Math.random()*.12,dur:.9+Math.random()*.4,ease:outC});});
-  
-  // Текст рассыпан
   textSyms.forEach(s=>{cloudPos(s.scat,4,11);Object.assign(s,{from:s.e,to:0,t0:now+Math.random()*.15,dur:1+Math.random()*.5,ease:outC});});
   
   emit(500,5);
   
-  // Через 0.5 сек текст появляется в центре
   setTimeout(() => {
     burstPhase = 2;
     const tNow = clock.getElapsedTime();
@@ -327,7 +331,6 @@ function burst(){
       Object.assign(s,{from:0,to:1,t0:tNow+order*0.8,dur:1.2+Math.random()*.4,ease:inOut});
     });
     
-    // Через 2.5 сек текст рассыпается и начинается сборка
     setTimeout(() => {
       burstPhase = 3;
       const sNow = clock.getElapsedTime();
@@ -344,9 +347,10 @@ function burst(){
 const tgtP=new THREE.Vector3(), tgtL=new THREE.Vector3();
 let camInit=false;
 function setupCamera(){
-  const dist=11;
-  tgtP.set(0, 0.5, dist);
-  tgtL.set(0, 0.3, 0);
+  const isMobile = Math.min(innerWidth, innerHeight) < 600;
+  const dist = isMobile ? 9 : 11;
+  tgtP.set(0, 0.8, dist);
+  tgtL.set(0, 0.6, 0);
   if(!camInit){camera.position.copy(tgtP);camInit=true;}
   camera.position.lerp(tgtP, .08);
   camera.lookAt(tgtL);
@@ -448,6 +452,7 @@ function loop(){
   setNum(nC, colSet.size);
 }
 
+/* ---------- МУЗЫКА + ГЕЙТ ---------- */
 const gate = document.getElementById('gate');
 const gateBtn = document.getElementById('gateBtn');
 const statusEl = document.getElementById('status');
