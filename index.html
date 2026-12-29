@@ -104,6 +104,7 @@ const stars=(()=>{const n=900,pos=new Float32Array(n*3);
   const p=new THREE.Points(g,new THREE.PointsMaterial({size:.18,map:dotTex,color:0xffc2d1,transparent:true,opacity:.7,depthWrite:false,blending:THREE.AdditiveBlending}));
   scene.add(p);return p;})();
 
+/* ---------- ТЕКСТ "I love you" ---------- */
 function generateTextPoints(text, size=512, fontSize=140) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -117,8 +118,10 @@ function generateTextPoints(text, size=512, fontSize=140) {
   const data = g.getImageData(0, 0, size, size).data;
   const points = [];
   const isMobile = Math.min(innerWidth, innerHeight) < 600;
-  const scale = isMobile ? 0.07 : 0.12;
-  const step = isMobile ? 7 : 5;
+  
+  // На мобильных масштаб больше = надпись меньше (и по ширине, и по высоте)
+  const scale = isMobile ? 0.09 : 0.12;
+  const step = 5;
   
   for (let y = 0; y < size; y += step) {
     for (let x = 0; x < size; x += step) {
@@ -133,6 +136,7 @@ function generateTextPoints(text, size=512, fontSize=140) {
   return points;
 }
 
+/* ---------- ФОРМА ЛИЛИИ ---------- */
 function lilyPoints(nPetal, nStem, nLeaf, nInner){
   const petalPts=[], stemPts=[], leafPts=[], innerPts=[];
   const PC=6, L=1.05, S=1.75, FY=2.3;
@@ -176,6 +180,7 @@ function lilyPoints(nPetal, nStem, nLeaf, nInner){
   return {petal:petalPts, stem:stemPts, leaf:leafPts, inner:innerPts, R:box.getSize(new THREE.Vector3()).length()/2, flower:fc};
 }
 
+/* ---------- АТЛАС СИМВОЛОВ ---------- */
 function buildAtlas(){
   const maxT=renderer.capabilities.maxTextureSize, W=Math.min(maxT,2048);
   const c=document.createElement('canvas'), g=c.getContext('2d');
@@ -201,6 +206,7 @@ function buildAtlas(){
   return {tex, items};
 }
 
+/* ---------- СИМВОЛЫ ---------- */
 const plant=new THREE.Group(); scene.add(plant);
 const textGroup=new THREE.Group(); scene.add(textGroup);
 
@@ -284,8 +290,8 @@ function build(){
   const {mesh: m, attrs} = createInstancedMesh(syms, items, tex, plant);
   mesh = m; A = attrs;
 
-  const isMobile = phone;
-  const textPoints = generateTextPoints('I love you', 512, isMobile ? 100 : 140);
+  // Надпись: на мобильных меньше и по ширине, и по высоте
+  const textPoints = generateTextPoints('I love you', 512, phone ? 110 : 140);
   const makeText = (home) => {
     const li = Math.floor(Math.random() * items.length), it = items[li];
     const h = 0.15 + Math.random() * 0.05;
@@ -448,7 +454,7 @@ function loop(){
   setNum(nC, colSet.size);
 }
 
-/* ---------- МУЗЫКА: ПРЯМАЯ ЗАГРУЗКА (работает на iOS Safari) ---------- */
+/* ---------- МУЗЫКА ---------- */
 const gate = document.getElementById('gate');
 const gateBtn = document.getElementById('gateBtn');
 const statusEl = document.getElementById('status');
@@ -475,22 +481,19 @@ function markReady(ok){
     const res = await fetch('./song.mp3?t=' + Date.now(), { method: 'HEAD' });
     if (!res.ok) throw new Error('Файл song.mp3 не найден в репозитории');
 
-    // Прямая ссылка — iOS Safari любит это
     audio.src = './song.mp3?t=' + Date.now();
     audio.type = 'audio/mpeg';
 
     await new Promise((resolve, reject) => {
-      const to = setTimeout(() => reject(new Error('Таймаут загрузки (сеть медленная?)')), 8000);
+      const to = setTimeout(() => reject(new Error('Таймаут загрузки')), 8000);
       audio.addEventListener('canplaythrough', () => { clearTimeout(to); resolve(); }, {once:true});
       audio.addEventListener('error', () => {
         clearTimeout(to);
         if (audio.error) {
-          if (audio.error.code === 4) reject(new Error('Формат не поддерживается (это не настоящий MP3)'));
-          else if (audio.error.code === 3) reject(new Error('Ошибка декодирования аудио'));
-          else reject(new Error('Ошибка загрузки (код ' + audio.error.code + ')'));
-        } else {
-          reject(new Error('Неизвестная ошибка аудио'));
-        }
+          if (audio.error.code === 4) reject(new Error('Формат не поддерживается (не настоящий MP3)'));
+          else if (audio.error.code === 3) reject(new Error('Ошибка декодирования'));
+          else reject(new Error('Ошибка загрузки'));
+        } else reject(new Error('Неизвестная ошибка'));
       }, {once:true});
       audio.load();
     });
